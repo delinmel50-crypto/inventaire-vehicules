@@ -91,7 +91,7 @@ function echapper(s) {
 }
 
 function nom(n, defaut) {
-  return String(n || defaut).replace(/[^\w.-]/g, '-').slice(0, 80);
+  return String(n || defaut).replace(/[^\w .-]/g, '-').slice(0, 80);
 }
 
 function repondre(o) {
