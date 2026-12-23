@@ -84,7 +84,8 @@ canvas{display:block;width:100%;height:110px;background:#fff;border:2px dashed #
 #miss{border:2px solid var(--redt);border-radius:6px;padding:12px 16px;margin-top:14px}
 #miss ul{margin:6px 0 0;padding-left:20px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:500 15px/1.5 Barlow,sans-serif;border:2px solid var(--line);border-radius:6px;padding:14px;margin:14px 0}
-#review h3{font-size:23px;margin-top:22px}
+.big{width:100%;min-height:58px;font-size:19px;margin-top:16px}
+details{margin-top:16px;border-top:1px solid var(--line)}summary{padding:13px 0;font-weight:600;cursor:pointer}
 #msg{font-weight:600;min-height:24px;margin:12px 0}
 </style></head><body>
 <header><div class="wrap"><button id="back" hidden>Tous les véhicules</button><h1 id="title">Inventaire des véhicules</h1><p id="sub">Fiche à renseigner pour toute action citoyenne. Choisissez votre véhicule.</p></div><div class="chev"></div></header>
@@ -95,6 +96,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:500 15px/1.5 Barlow,sans-se
 {
 /* ====== À AJUSTER : contenu de chaque véhicule ====== */
 const PATRICIA=['delinmel50','gmail.com'].join('@');   // TEST : à remplacer par l'adresse de Patricia
+const SERVICE='';   // adresse du service d'envoi automatique (service-envoi.gs) ; vide = envoi par la messagerie du téléphone
 const EN_PLUS=['Mel.DELIN','sdis06.fr'].join('@');   // TEST : adresse en plus, mettre '' pour la retirer
 const CABINE_COMPLETE=['Renseignement carnet de bord','Complément en carburant','Nettoyage extérieur véhicule','Nettoyage cellule arrière','Nettoyage cabine'];
 const NOTE_STOCK='Si complément à faire de la caisse avec le stock tampon, notifier sur le tableau de consignes blanc dans le chalet.';
@@ -163,13 +165,13 @@ function draw(){
   <section><h2>${V.roles?'Conducteur':'Intervenants'}</h2>${V.roles?'<p class="hint">Signature facultative.</p>':''}<div class="crew">${roles().map(([k,l])=>`<div><label for="c-${k}">${l}</label><input id="c-${k}" data-crew="${k}" placeholder="${V.roles?'Si différent du nom en haut de la fiche':'Nom'}"><canvas data-sig="${k}" aria-label="Signature ${l}"></canvas><button type="button" data-clr="${k}">Effacer la signature</button></div>`).join('')}</div></section>
   <section id="send"><h2>Envoyer à Patricia et au responsable de l'action</h2>${field('pat','Adresse mail de Patricia','email','autocomplete="off" inputmode="email" placeholder="Adresse de Patricia"')}${field('plus','Adresse mail en plus (facultatif)','email','autocomplete="off" inputmode="email"')}${field('to',"Adresse mail du responsable de l'action",'email','autocomplete="off" inputmode="email" placeholder="À remplir par l\'animateur"')}
   <div class="tools"><button type="button" class="main" id="check">Vérifier la fiche du jour</button></div>
-  <div id="review" hidden><div id="miss"></div><pre id="txt"></pre>
-  <div id="avec"><h3>Envoyer avec les images</h3><p class="hint">Le schéma marqué, les photos et le PDF partent avec le texte. Copiez les adresses, touchez Envoyer, choisissez votre messagerie, puis collez les adresses.</p>
-  <div class="tools"><button type="button" id="copyto">1. Copier les adresses</button><button type="button" id="share" class="main">2. Envoyer avec les images</button></div></div>
-  <h3>Envoyer le texte seul</h3><p class="hint">Les adresses sont déjà remplies, mais ce mail ne contient aucune image.</p>
-  <div class="tools"><a class="btn" id="mail">Ouvrir le mail sans images</a><button type="button" id="pdf">Enregistrer le PDF</button><button type="button" id="copy">Copier le texte</button></div>
-  <p class="hint" id="phmsg">Les photos ne partent pas dans le mail sans images : joignez-y le PDF de la fiche.</p>
-  <p class="hint">Si votre messagerie ne s'ouvre pas, copiez le texte et collez-le dans un mail à <b id="toshow"></b>.</p></div>
+  <div id="review" hidden><div id="miss"></div><details><summary>Relire la fiche</summary><pre id="txt"></pre></details>
+  ${direct?`<div id="auto"><label for="code">Code d'accès des animateurs</label><input id="code" type="password" autocomplete="off" placeholder="Demandé une seule fois sur ce téléphone">
+  <button type="button" id="envoi" class="main big">Envoyer la fiche</button><p class="hint">Part directement, avec les images, à <b class="toshow"></b>.</p></div>`:''}
+  <div id="avec">${direct?'':`<button type="button" id="share" class="main big">Envoyer la fiche</button><p class="hint">Choisissez votre messagerie, puis <b>collez les adresses</b> dans « À » : elles sont déjà copiées. Le texte et les images sont joints.</p>`}</div>
+  <details id="autres"><summary>Un problème ? Autres façons d'envoyer</summary>
+  <div class="tools"><a class="btn" id="mail">Mail sans images</a>${direct?'<button type="button" id="share">Passer par ma messagerie</button>':''}<button type="button" id="pdf">Enregistrer le PDF</button><button type="button" id="copy">Copier le texte</button><button type="button" id="copyto">Copier les adresses</button></div>
+  <p class="hint">Adresses : <b class="toshow"></b></p></details></div>
   <p id="msg" role="status"></p>
   <div class="tools"><button type="button" id="new">Vider et commencer une nouvelle fiche</button><button type="button" id="newok" class="main" hidden>Confirmer : tout effacer</button></div></section>`;
   fill();$('form').querySelectorAll('canvas').forEach(pen);
@@ -197,7 +199,7 @@ const kmFait=()=>{const a=num(S.kmD),b=num(S.kmR);return a==null||b==null?null:b
 function kmPaint(){const k=kmFait();$('kmt').textContent=k==null?'':k<0?'Le retour est plus petit que le départ : vérifiez les kilomètres.':k+' km parcourus'}
 function photos(){for(const k in PHOTOS){$('phs-'+k).innerHTML=S[k].map((x,i)=>`<figure><img alt="Photo ${i+1} ${PHOTOS[k].alt}" src="${esc(x)}"><button type="button" data-ph="${i}" data-list="${k}">Retirer</button></figure>`).join('');$('phl-'+k).hidden=S[k].length>=PHOTOS[k].max}}
 const reduire=f=>new Promise((ok,ko)=>{const u=URL.createObjectURL(f),im=new Image;im.onerror=ko;im.onload=()=>{const z=Math.min(1,1100/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*z;c.height=im.height*z;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.65))};im.src=u});
-function changed(){const ok=save();$('review').hidden=true;$('msg').textContent=ok?'':"Ce téléphone ne peut pas garder la saisie (mémoire pleine ou bloquée). Envoyez la fiche avant de fermer la page, ou retirez des photos."}
+function changed(){envoiId='';const ok=save();$('review').hidden=true;$('msg').textContent=ok?'':"Ce téléphone ne peut pas garder la saisie (mémoire pleine ou bloquée). Envoyez la fiche avant de fermer la page, ou retirez des photos."}
 function pen(c){
   const k=c.dataset.sig,r=devicePixelRatio||1;c.width=c.clientWidth*r;c.height=c.clientHeight*r;
   const g=c.getContext('2d');g.lineWidth=2.4*r;g.lineCap=g.lineJoin='round';g.strokeStyle='#14213d';
@@ -294,21 +296,43 @@ function pieces(){
 }
 let dl=null;const hosted=!!window.claude;
 if(hosted)window.claude.use?.('downloads').then(x=>{dl=x;if($('pdf'))$('pdf').hidden=!x}).catch(()=>{});
+const ERREURS={code:"Code d'accès incorrect.",bloque:'Trop de codes incorrects. Réessayez dans 15 minutes.',adresse:'Une adresse mail est refusée. Vérifiez les adresses.',quota:"Le nombre de mails du jour est atteint. Utilisez « Autres façons d'envoyer ».",configuration:"Le service d'envoi n'est pas encore configuré."};
+async function envoyer(b,say){
+  const code=$('code').value.trim();if(!code){$('code').focus();return say("Écrivez le code d'accès des animateurs.")}
+  const fiche=S,to=dest();envoiId||=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  b.disabled=true;say('Envoi en cours, gardez la page ouverte...');
+  const stop=new AbortController(),t=setTimeout(()=>stop.abort(),90000);let q=null;
+  try{
+    const b64=u=>u.split(',')[1],images=[];
+    if(S.marks.length)images.push({nom:'schema-degats.jpg',apres:'DÉGÂTS SUR LE SCHÉMA',data:b64(schemaImage())});
+    S.photos.forEach((u,i)=>images.push({nom:`probleme-${i+1}.jpg`,apres:'CABINE DE CONDUITE',data:b64(u)}));
+    S.park.forEach((u,i)=>images.push({nom:`stationnement-${i+1}.jpg`,apres:'STATIONNEMENT',data:b64(u)}));
+    // Corps en texte simple : Google Apps Script ne répond pas aux requêtes CORS préalables
+    const x=await fetch(SERVICE,{method:'POST',signal:stop.signal,body:JSON.stringify({code,id:envoiId,to,objet:sujet(),texte:texte(true),images,pdf:{nom:fichier(),data:b64(makePdf().output('datauristring'))}})});
+    q=await x.json();
+  }catch{}
+  clearTimeout(t);b.disabled=false;if(S!==fiche)return;
+  if(q?.ok){me.code=code;store.set('moi',me);say('Fiche envoyée à '+to.join(', ')+'.')}
+  else{if(q?.erreur=='code'){delete me.code;store.set('moi',me)}
+    say(q?ERREURS[q.erreur]||"Le service d'envoi a eu un problème. Réessayez.":"Pas de confirmation reçue. Vérifiez votre connexion et touchez de nouveau Envoyer : la fiche ne partira pas en double.");if(q?.erreur!='code')$('autres').open=true}
+}
+let envoiId='';
+const direct=!!SERVICE&&!window.claude;
 function review(){
   const m=missing();$('miss').hidden=!m.length;$('miss').innerHTML='<b>Points à compléter</b><ul>'+m.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>';
-  $('txt').textContent=texte();$('toshow').textContent=dest().join(', ')||"Patricia et au responsable de l'action";
+  $('txt').textContent=texte();document.querySelectorAll('.toshow').forEach(e=>e.textContent=dest().join(', ')||'à compléter');
   const ok=S.by.trim()&&dest().length;$('mail').hidden=!ok;
   if(ok)$('mail').href='mailto:'+dest().map(a=>encodeURIComponent(a).replace('%40','@')).join(',')+'?subject='+encodeURIComponent(sujet())+'&body='+encodeURIComponent(texte().replace(/\n/g,'\r\n'));else $('mail').removeAttribute('href');
   let can=false;try{can=!hosted&&navigator.canShare?.({files:[new File(['x'],'a.pdf',{type:'application/pdf'}),new File(['x'],'a.jpg',{type:'image/jpeg'})]})}catch{}
-  $('avec').hidden=!can||!ok;$('pdf').hidden=hosted&&!dl;
+  $('avec').hidden=!can||!ok;$('share').hidden=!can||!ok;$('autres').open=!direct&&!can;if(direct){$('auto').hidden=!ok;$('code').value=me.code||''}$('pdf').hidden=hosted&&!dl;
   $('msg').textContent=ok?'':"Il faut le nom de la personne et au moins une adresse mail pour préparer le mail.";
-  $('phmsg').hidden=!(S.photos.length+S.park.length);$('review').hidden=false;$('review').scrollIntoView({block:'start'});
+  $('review').hidden=false;$('review').scrollIntoView({block:'start'});
 }
 $('form').addEventListener('change',async e=>{const k=e.target.dataset.list;if(!k)return;const fiche=S,l=[...e.target.files];e.target.value='';let rate=0;
   for(const f of l){if(fiche[k].length>=PHOTOS[k].max)break;try{fiche[k].push(await reduire(f))}catch{rate++}}
   if(S!==fiche)return;if(k=='photos'&&S.photos.length)S.yn.pbTec='oui';paint();photos();changed();if(rate)$('phs-'+k).insertAdjacentHTML('beforeend',"<p>Une photo n'a pas pu être lue. Essayez en JPEG ou PNG.</p>")});
 $('form').addEventListener('submit',e=>e.preventDefault());
-$('form').addEventListener('input',e=>{const d=e.target.dataset,v=e.target.value;if(d.f){S[d.f]=v;if(d.f=='kmD'||d.f=='kmR')kmPaint()}else if(d.txt)S.txt[d.txt]=v;else if(d.crew)S.crew[d.crew]=v;changed()});
+$('form').addEventListener('input',e=>{if(e.target.id=='code')return;const d=e.target.dataset,v=e.target.value;if(d.f){S[d.f]=v;if(d.f=='kmD'||d.f=='kmR')kmPaint()}else if(d.txt)S.txt[d.txt]=v;else if(d.crew)S.crew[d.crew]=v;changed()});
 $('form').addEventListener('click',async e=>{
   const p=e.target.closest('.pad');
   if(p){const b=p.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
@@ -325,10 +349,11 @@ $('form').addEventListener('click',async e=>{
   else if(b.id=='check')review();
   else if(b.id=='mail')say("Dans votre messagerie, relisez puis appuyez sur Envoyer : la fiche part seulement à ce moment-là.");
   else if(b.id=='copy'){try{await navigator.clipboard.writeText(texte());say('Texte copié.')}catch{say('Copie refusée : sélectionnez le texte ci-dessus à la main.')}}
+  else if(b.id=='envoi')envoyer(b,say);
   else if(b.id=='copyto'){try{await navigator.clipboard.writeText(dest().join(', '));say('Adresses copiées.')}catch{say('Copie refusée. Adresses : '+dest().join(', '))}}
   else if(b.id=='share'||b.id=='pdf'){
     try{const doc=b.id=='pdf'?makePdf():null;
-      if(b.id=='share'){await navigator.share({files:pieces(),title:sujet(),text:texte(true)});say('Fiche et images transmises à l\'application choisie. Pensez à appuyer sur Envoyer.')}
+      if(b.id=='share'){navigator.clipboard?.writeText(dest().join(', ')).catch(()=>{});await navigator.share({files:pieces(),title:sujet(),text:texte(true)});say('Fiche transmise à votre messagerie. Pensez à coller les adresses et à appuyer sur Envoyer.')}
       else if(dl){await dl.save({filename:fichier(),data:doc.output('blob')});say('PDF enregistré.')}
       else{doc.save(fichier());say('PDF enregistré dans les téléchargements.')}
     }catch(x){say(x?.name=='AbortError'?'':"Le PDF n'a pas pu être créé ou transmis. Utilisez le mail ou la copie du texte.")}}
