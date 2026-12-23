@@ -123,13 +123,18 @@ const ROLES={chef:"Chef d'agrès",cond:'Conducteur',equ:'Équipier'};
 const PB={pbArm:['Problème matériel rencontré (armement)','Quel est le problème ?'],pbMat:['Problème matériel rencontré','Quel est le problème ?'],pbCar:['Problème carrosserie constaté','Quel est le problème ? (à montrer aussi sur le schéma)'],pbTec:['Problème technique constaté','Quel est le problème ?']};
 const isFait=a=>!!V.fait?.includes(a),cabine=()=>V.cabine||CABINE,roles=()=>Object.entries(ROLES).filter(([k])=>!V.roles||V.roles.includes(k));
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const store={get(k){try{return JSON.parse(localStorage.getItem('inv-'+k))}catch{return null}},set(k,v){try{localStorage.setItem('inv-'+k,JSON.stringify(v));return true}catch{return false}}};
+const store={get(k){try{return JSON.parse(localStorage.getItem('inv-'+k))}catch{return null}},set(k,v){try{localStorage.setItem('inv-'+k,JSON.stringify(v));return true}catch{return false}},del(k){try{localStorage.removeItem('inv-'+k)}catch{}}};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const me=store.get('moi')||{};
 let id=null,V,S,tool='X';
-const blank=()=>({by:me.by||'',to:'',pat:PATRICIA,plus:EN_PLUS,patDef:PATRICIA+'|'+EN_PLUS,nb:'',kmD:'',kmR:'',macaron:me['mac-'+id]||V.macaron||'',date:'',action:'',yn:{},car:[],photos:[],fuel:null,txt:{},marks:[],desc:'',obs:'',crew:{},sig:{}});
+const blank=()=>({by:'',jour:today(),envoye:0,to:'',pat:PATRICIA,plus:EN_PLUS,patDef:PATRICIA+'|'+EN_PLUS,nb:'',kmD:'',kmR:'',macaron:me['mac-'+id]||V.macaron||'',date:'',action:'',yn:{},car:[],photos:[],fuel:null,txt:{},marks:[],desc:'',obs:'',crew:{},sig:{}});
 const jour=()=>S.date||today(),frDate=()=>jour().split('-').reverse().join('/');
-function save(){const ok=store.set('fiche-'+id,S);me.by=S.by;delete me.to;delete me.pat;me['mac-'+id]=S.macaron;store.set('moi',me);return ok}
+// Une fiche envoyée, ou commencée un autre jour, laisse la place à une fiche vide ; la précédente reste récupérable
+const finie=g=>!!g&&(!!g.envoye||g.jour!==today());
+function ranger(){const g=store.get('fiche-'+id);if(!finie(g))return;store.del('fiche-'+id);store.set('prec-'+id,g)}
+function envoyee(){S.envoye=Date.now();save()}
+function reprendre(){const p=store.get('prec-'+id);if(!p)return;store.del('prec-'+id);p.date||=p.jour||'';p.jour=today();p.envoye=0;store.set('fiche-'+id,p);go()}
+function save(){let ok=store.set('fiche-'+id,S);if(!ok&&store.get('prec-'+id)){store.del('prec-'+id);ok=store.set('fiche-'+id,S)}delete me.by;delete me.to;delete me.pat;me['mac-'+id]=S.macaron;store.set('moi',me);return ok}
 window.claude?.hot?.snapshot?.(()=>({id,S:{...S,car:[],photos:[]}}));
 
 $('list').innerHTML=Object.entries(VEHICULES).map(([k,v])=>`<button type="button" data-v="${k}"><span class="pic">${SCHEMAS[k]?`<img alt="" src="${SCHEMAS[k].cond.src}">`:'Schéma à ajouter'}</span><span class="cap"><b>${v.nom}</b><span>${v.info}</span></span></button>`).join('');
@@ -146,11 +151,12 @@ const field=(k,l,t='text',a='')=>`<div><label for="f-${k}">${l}</label><input id
 function draw(){
   const sch=SCHEMAS[id];
   $('form').innerHTML=`
+  <div id="prec" hidden><p class="hint" id="precq"></p><div class="tools"><button type="button" id="reprend">Reprendre cette fiche</button></div></div>
   <div class="two">${field('macaron','Véhicule (macaron)')}${field('date','Date','date')}</div>
   ${field('by','Fiche remplie par (nom, prénom)','text','autocomplete="name"')}
   ${field('action',"Nom de l'action réalisée")}
   ${field('nb','Nombre de personnes sensibilisées','text','inputmode="numeric"')}
-  <p class="hint">La saisie est gardée sur ce téléphone tant que la fiche n'est pas vidée.</p>
+  <p class="hint">La saisie est gardée sur ce téléphone pour la journée. Après l'envoi, ou le lendemain, la fiche redevient vide.</p>
   ${V.armement.length?`<section><h2>Armement permanent du ${V.nom}</h2>${V.armement.map(a=>(isFait(a)?fait:yn)('a:'+a,a,0,V.notes?.[a])).join('')}${pb('pbArm')}</section>`:''}
   <section class="g">${V.divers?`<h2>Divers</h2>${V.divers.map(a=>yn('d:'+a,a)).join('')}`:`<h2>Matériel emprunté dans le chalet pour l'action</h2>
   <label for="t-chalet">Qu'avez-vous pris ?</label><textarea id="t-chalet" data-txt="chalet" placeholder="Matériel et nombre, ou Rien"></textarea>`}${pb('pbMat')}</section>
@@ -340,7 +346,7 @@ async function envoyer(b,say){
     q=await x.json();
   }catch{}
   clearTimeout(t);b.disabled=false;if(S!==fiche)return;
-  if(q?.ok){me.code=code;store.set('moi',me);say('Fiche envoyée à '+to.join(', ')+'.')}
+  if(q?.ok){me.code=code;envoyee();say('Fiche envoyée à '+to.join(', ')+'. La prochaine fiche sera vide.')}
   else{if(q?.erreur=='code'){delete me.code;store.set('moi',me)}
     say(q?ERREURS[q.erreur]||"Le service d'envoi a eu un problème. Réessayez.":"Pas de confirmation reçue. Vérifiez votre connexion et touchez de nouveau Envoyer : la fiche ne partira pas en double.");if(q?.erreur!='code')$('autres').open=true}
 }
@@ -376,19 +382,20 @@ $('form').addEventListener('click',async e=>{
   else if(d.clr){delete S.sig[d.clr];const c=$('form').querySelector(`[data-sig=${d.clr}]`);c.getContext('2d').clearRect(0,0,c.width,c.height);changed()}
   else if(b.id=='undo'){S.marks.pop();paint();changed()}
   else if(b.id=='check')review();
-  else if(b.id=='mail')say("Dans votre messagerie, relisez puis appuyez sur Envoyer : la fiche part seulement à ce moment-là.");
+  else if(b.id=='mail')say("Dans votre messagerie, relisez puis appuyez sur Envoyer : la fiche part seulement à ce moment-là. La prochaine fiche sera vide."),envoyee();
   else if(b.id=='copy'){try{await navigator.clipboard.writeText(texte());say('Texte copié.')}catch{say('Copie refusée : sélectionnez le texte ci-dessus à la main.')}}
   else if(b.id=='envoi')envoyer(b,say);
   else if(b.id=='copyobj'){try{await navigator.clipboard.writeText(sujet());say('Objet copié.')}catch{say('Copie refusée. Objet : '+sujet())}}
   else if(b.id=='copyto'){try{await navigator.clipboard.writeText(dest().join(', '));say('Adresses copiées.')}catch{say('Copie refusée. Adresses : '+dest().join(', '))}}
   else if(b.id=='share'||b.id=='pdf'){
     try{const doc=b.id=='pdf'?makePdf():null;
-      if(b.id=='share'){navigator.clipboard?.writeText(dest().join(', ')).catch(()=>{});await navigator.share({files:pieces(),title:sujet(),text:texte(true)});say('Fiche transmise à votre messagerie. Pensez à coller les adresses et à appuyer sur Envoyer.')}
+      if(b.id=='share'){navigator.clipboard?.writeText(dest().join(', ')).catch(()=>{});await navigator.share({files:pieces(),title:sujet(),text:texte(true)});say('Fiche transmise à votre messagerie. Pensez à coller les adresses et à appuyer sur Envoyer. La prochaine fiche sera vide.');envoyee()}
       else if(dl){await dl.save({filename:fichier(),data:doc.output('blob')});say('PDF enregistré.')}
       else{doc.save(fichier());say('PDF enregistré dans les téléchargements.')}
     }catch(x){say(x?.name=='AbortError'?'':"Le PDF n'a pas pu être créé ou transmis. Utilisez le mail ou la copie du texte.")}}
+  else if(b.id=='reprend')reprendre();
   else if(b.id=='new')$('newok').hidden=!$('newok').hidden;
-  else if(b.id=='newok'){S=blank();save();draw();scrollTo(0,0)}
+  else if(b.id=='newok'){envoiId='';S=blank();save();draw();scrollTo(0,0)}
 });
 function go(st){
   const h=location.hash.slice(1);id=Object.hasOwn(VEHICULES,h)?h:null;
@@ -396,12 +403,14 @@ function go(st){
   $('title').textContent=id?VEHICULES[id].nom:'Inventaire des véhicules';
   $('sub').textContent=id?'Fiche inventaire et mouvements de matériels':'Fiche à renseigner pour toute action citoyenne. Choisissez votre véhicule.';
   document.title='Inventaire des véhicules';
-  if(id){V=VEHICULES[id];S=Object.assign(blank(),st?.id==id?st.S:store.get('fiche-'+id));if(st?.id==id){const g=store.get('fiche-'+id);S.car=g?.car||[];S.photos=g?.photos||[]}{const g=st?.id==id?st.S:store.get('fiche-'+id);const def=PATRICIA+'|'+EN_PLUS;if(g&&g.patDef!==def){S.pat=PATRICIA;S.plus=EN_PLUS;S.patDef=def}}delete S.park;delete S.txt.park;S.macaron||=V.macaron||'';draw()}else $('form').innerHTML='';
+  if(id){V=VEHICULES[id];ranger();if(finie(st?.S))st=null;S=Object.assign(blank(),st?.id==id?st.S:store.get('fiche-'+id));if(st?.id==id){const g=store.get('fiche-'+id);S.car=g?.car||[];S.photos=g?.photos||[]}{const g=st?.id==id?st.S:store.get('fiche-'+id);const def=PATRICIA+'|'+EN_PLUS;if(g&&g.patDef!==def){S.pat=PATRICIA;S.plus=EN_PLUS;S.patDef=def}}delete S.park;delete S.txt.park;S.macaron||=V.macaron||'';draw();const p=store.get('prec-'+id);$('prec').hidden=!p||!!store.get('fiche-'+id);if(p)$('precq').textContent=`Fiche précédente : ${(p.date||p.jour||'').split('-').reverse().join('/')}${p.by?' - '+p.by:''}${p.envoye?'':' (pas envoyée)'}`}else $('form').innerHTML='';
   scrollTo(0,0);
 }
 $('list').onclick=e=>{const b=e.target.closest('button');if(b)location.hash=b.dataset.v};
 $('back').onclick=()=>{location.hash='accueil'};
 addEventListener('hashchange',()=>go());
+// Page restée ouverte : au retour, nouvelle fiche si on a changé de jour ou si l'envoi date de plus de 10 minutes
+addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&id&&store.get('fiche-'+id)&&(S.jour!==today()||S.envoye&&Date.now()-S.envoye>6e5))go()});
 if(window.claude?.hot?.ready)window.claude.hot.ready(go);else go(window.claude?.hot?.data);
 }
 </script></body></html>
