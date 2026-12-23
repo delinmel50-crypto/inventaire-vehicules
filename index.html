@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Inventaire des véhicules</title>
+<title>Inventaire véhicule GFCI</title>
 <meta name="claude:search" content="Application mobile de fiche inventaire et mouvements de matériels pour quatre véhicules de sapeurs-pompiers. On choisit un véhicule, on coche l'armement, on note le matériel emprunté dans le chalet, on note les kilomètres et le carburant, on marque les dégâts sur le schéma, on ajoute des photos de la carrosserie et du problème, on signe, puis on envoie la fiche du jour par mail. Fond blanc, bandeau à chevrons rouges et jaunes. Checklist, état des lieux véhicule.">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -88,7 +88,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:500 15px/1.5 Barlow,sans-se
 details{margin-top:16px;border-top:1px solid var(--line)}summary{padding:13px 0;font-weight:600;cursor:pointer}
 #msg{font-weight:600;min-height:24px;margin:12px 0}
 </style></head><body>
-<header><div class="wrap"><button id="back" hidden>Tous les véhicules</button><h1 id="title">Inventaire des véhicules</h1><p id="sub">Fiche à renseigner pour toute action citoyenne. Choisissez votre véhicule.</p></div><div class="chev"></div></header>
+<header><div class="wrap"><button id="back" hidden>Tous les véhicules</button><h1 id="title">Inventaire véhicule GFCI</h1><p id="sub">Fiche à renseigner pour toute action citoyenne. Choisissez votre véhicule.</p></div><div class="chev"></div></header>
 <main class="wrap"><div id="list"></div><form id="form" hidden autocomplete="on"></form></main>
 <script src="schemas.js"></script>
 <script src="jspdf.umd.min.js" defer></script>
@@ -400,9 +400,9 @@ $('form').addEventListener('click',async e=>{
 function go(st){
   const h=location.hash.slice(1);id=Object.hasOwn(VEHICULES,h)?h:null;
   $('form').hidden=!id;$('list').hidden=!!id;$('back').hidden=!id;
-  $('title').textContent=id?VEHICULES[id].nom:'Inventaire des véhicules';
+  $('title').textContent=id?VEHICULES[id].nom:'Inventaire véhicule GFCI';
   $('sub').textContent=id?'Fiche inventaire et mouvements de matériels':'Fiche à renseigner pour toute action citoyenne. Choisissez votre véhicule.';
-  document.title='Inventaire des véhicules';
+  document.title='Inventaire véhicule GFCI';
   if(id){V=VEHICULES[id];ranger();if(finie(st?.S))st=null;S=Object.assign(blank(),st?.id==id?st.S:store.get('fiche-'+id));if(st?.id==id){const g=store.get('fiche-'+id);S.car=g?.car||[];S.photos=g?.photos||[]}{const g=st?.id==id?st.S:store.get('fiche-'+id);const def=PATRICIA+'|'+EN_PLUS;if(g&&g.patDef!==def){S.pat=PATRICIA;S.plus=EN_PLUS;S.patDef=def}}delete S.park;delete S.txt.park;S.macaron||=V.macaron||'';draw();const p=store.get('prec-'+id);$('prec').hidden=!p||!!store.get('fiche-'+id);if(p)$('precq').textContent=`Fiche précédente : ${(p.date||p.jour||'').split('-').reverse().join('/')}${p.by?' - '+p.by:''}${p.envoye?'':' (pas envoyée)'}`}else $('form').innerHTML='';
   scrollTo(0,0);
 }
