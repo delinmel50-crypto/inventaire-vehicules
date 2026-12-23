@@ -261,11 +261,11 @@ function makePdf(){
   line('Kilomètres au départ',kmT(S.kmD));line('Kilomètres au retour'+(kmFait()>=0&&kmFait()!=null?` (${kmFait()} km parcourus)`:''),kmT(S.kmR));
   cabine().forEach(a=>line(a,rep('c:'+a),S.yn['c:'+a]=='non'));pbs().filter(k=>k=='pbCar'||k=='pbTec').forEach(prob);
   const sch=SCHEMAS[id];
-  if(sch){const bh=V.armement.length?42:27;need(2*bh+26);y+=3;band('ETAT DE LA CARROSSERIE   (X : choc/casse   O : rayure/éraflure)',J);
+  if(sch){const bh=V.armement.length?42:25;need(2*bh+26);y+=3;band('ETAT DE LA CARROSSERIE   (X : choc/casse   O : rayure/éraflure)',J);
     const box=(k,x,yy,w,h)=>{const s=sch[k],z=Math.min(w/s.w,h/s.h),iw=s.w*z,ih=s.h*z,ix=x+(w-iw)/2,iy=yy+5+(h-ih)/2;f(1,9);d.text(t(VUES[k]),x+w/2,yy+3,{align:'center'});d.addImage(s.src,'JPEG',ix,iy,iw,ih);d.setTextColor(208,2,27);S.marks.filter(m=>m.v==k).forEach(m=>{f(1,15);d.text(m.t,ix+m.x*iw,iy+m.y*ih+1.9,{align:'center'})});d.setTextColor(0)};
     y+=2;box('face',X,y,58,bh);box('cond',X+60,y,122,bh);y+=bh+5;box('arr',X,y,58,bh);box('chef',X+60,y,122,bh);y+=bh+5}
   para('Description du problème (en détails)',S.desc);para('Observations',S.obs);para('Stationnement',(S.txt.park||'').trim()||(S.park.length?'Voir photo':'À COMPLÉTER'));
-  need(44);band(V.roles?'NOM ET SIGNATURE':'INTERVENANTS (NOMS ET SIGNATURES)',J);
+  need(42);band(V.roles?'NOM ET SIGNATURE':'INTERVENANTS (NOMS ET SIGNATURES)',J);
   roles().forEach(([k,l],i)=>{const x=X+i*W/3,w=W/3;d.setDrawColor(0);d.rect(x,y,w,32);f(1,9);d.text(t(l),x+w/2,y+4,{align:'center'});f(0);d.text(d.splitTextToSize(t(nomDe(k)),w-4).slice(0,2),x+w/2,y+9,{align:'center'});if(S.sig[k]){const p=d.getImageProperties(S.sig[k]),z=Math.min((w-4)/p.width,17/p.height);d.addImage(S.sig[k],'PNG',x+2,y+14,p.width*z,p.height*z)}});
   if(S.photos.length+S.park.length){d.addPage();y=10;
     [['PHOTOS DU PROBLEME',S.photos],['PHOTOS DU STATIONNEMENT',S.park]].forEach(([titre,l])=>{for(let i=0;i<l.length;i+=2){
