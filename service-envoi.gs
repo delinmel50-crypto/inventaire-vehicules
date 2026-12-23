@@ -8,7 +8,7 @@
 const CODE = 'A-CHANGER';
 
 const MAX_DESTINATAIRES = 4;
-const MAX_IMAGES = 7;
+const MAX_IMAGES = 10;
 
 function doPost(e) {
   try {
