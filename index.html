@@ -243,35 +243,65 @@ function texte(img){
 }
 const sujet=()=>`Fiche inventaire ${V.nom}${mac(' ')} du ${frDate()} - ${S.by}`;
 const fichier=()=>sujet().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\//g,'-').replace(/[^\w .-]/g,'').trim()+'.pdf';
+// Points à montrer en premier à l'encadrement : problèmes déclarés, réponses NON, marques sur le schéma
+function resume(){
+  const pts=[],vides=[],voir=(p,a)=>{const v=S.yn[p+a];if(!v)vides.push(a);else if(v=='non'&&a!='Complément en carburant')pts.push(a+' : NON')};
+  pbs().forEach(k=>{if(S.yn[k]=='oui')pts.push(PB[k][0].replace(' constaté','').replace(' rencontré','')+' : '+((S.txt[k]||'').trim()||'détail à compléter'));else if(!S.yn[k])vides.push(PB[k][0])});
+  if(S.marks.length)pts.push(`Carrosserie : ${S.marks.length} marque${S.marks.length>1?'s':''} sur le schéma`);
+  V.armement.forEach(a=>voir('a:',a));(V.divers||[]).forEach(a=>voir('d:',a));cabine().forEach(a=>voir('c:',a));
+  return{pts,vides:vides.length};
+}
 function makePdf(){
   const d=new jspdf.jsPDF({unit:'mm',format:'a4'}),t=s=>String(s).replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/…/g,'...').replace(/[–—−]/g,'-').replace(/œ/g,'oe').replace(/Œ/g,'OE').replace(/[^\n\x20-\xff]/g,'');
-  let y=14;const X=14,W=182,need=h=>{if(y+h>290){d.addPage();y=14}};
-  const f=(b,s)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(s||10)};
-  const band=(s,c)=>{need(16);y+=3;d.setFillColor(...c);d.setDrawColor(0);d.rect(X,y,W,7,'FD');f(1,11);d.text(t(s),105,y+5,{align:'center'});y+=7};
-  const line=(l,r,b)=>{f(0);const a=d.splitTextToSize(t(l),112),h=Math.max(a.length*4.4+2,6);need(h);d.text(a,X+2,y+4.2);f(b);d.text(t(r),X+W-3,y+4.2,{align:'right'});d.setDrawColor(190);d.line(X,y+h,X+W,y+h);y+=h};
-  const para=(l,s)=>{if(!s)return;f(1);need(11);y+=5;d.text(t(l),X+2,y);y+=1;f(0);d.splitTextToSize(t(s),W-4).forEach(r=>{need(5);f(0);d.text(r,X+2,y+4);y+=4.6})};
-  const prob=k=>{line(PB[k][0],rep(k),S.yn[k]=='oui');if(S.yn[k]=='oui'){f(0);d.splitTextToSize(t('Détail : '+((S.txt[k]||'').trim()||'À COMPLÉTER')),W-4).forEach(z=>{need(6);f(0);d.text(z,X+2,y+4.2);y+=4.6});y+=1.4;d.setDrawColor(190);d.line(X,y,X+W,y)}};
-  const J=[255,225,0],G=[179,229,159];
-  f(1,14);d.text('FICHE INVENTAIRE',105,y+2,{align:'center'});y+=7;
-  band('INFORMATIONS GENERALES',J);line('Véhicule',V.nom+mac(' (macaron ',')'),1);line('Date',frDate(),1);line('Fiche remplie par',S.by||'non renseigné',1);line('Nombre de personnes sensibilisées',S.nb.trim()||'À COMPLÉTER',1);const act=S.action||'non renseignée';if(act.length<48&&!act.includes('\n'))line('Action',act,1);else{para('Action',act);y+=2}
-  if(V.armement.length){band('ARMEMENT PERMANENT DU '+V.nom,J);V.armement.forEach(a=>line(a+(V.notes?.[a]?'\n('+V.notes[a]+')':''),rep('a:'+a),S.yn['a:'+a]=='non'));prob('pbArm')}
-  if(V.divers){band('DIVERS',G);V.divers.forEach(a=>line(a,rep('d:'+a),S.yn['d:'+a]=='non'))}else{band("MATERIEL EMPRUNTE DANS LE CHALET POUR L'ACTION",G);para('Matériel pris',(S.txt.chalet||'').trim()||'À COMPLÉTER');y+=2;d.setDrawColor(190);d.line(X,y,X+W,y);}prob('pbMat');
-  if(V.jauge&&V.armement.length){d.addPage();y=10}
-  band('CABINE DE CONDUITE',J);
-  if(V.jauge){f(0);d.text(t('Niveau carburant (X = ce qui manque)'),X+2,y+6.2);for(let i=0;i<8;i++){const x=X+84+i*8;d.setDrawColor(0);d.rect(x,y+1.5,8,6.5);if(S.fuel!=null&&i>=S.fuel){f(1,12);d.text('X',x+4,y+6.4,{align:'center'})}}d.setLineWidth(.8);d.rect(X+84,y+1.5,64,6.5);d.line(X+116,y+1.5,X+116,y+8);d.setLineWidth(.2);f(1);d.text(t(fuelT()),X+W-3,y+6.2,{align:'right'});d.setDrawColor(190);d.line(X,y+9.5,X+W,y+9.5);y+=9.5}
-  line('Kilomètres au départ',kmT(S.kmD));line('Kilomètres au retour'+(kmFait()>=0&&kmFait()!=null?` (${kmFait()} km parcourus)`:''),kmT(S.kmR));
-  cabine().forEach(a=>line(a,rep('c:'+a),S.yn['c:'+a]=='non'));pbs().filter(k=>k=='pbCar'||k=='pbTec').forEach(prob);
-  const sch=SCHEMAS[id];
-  if(sch){const bh=V.armement.length?38:22;need(2*bh+26);y+=3;band('ETAT DE LA CARROSSERIE   (X : choc/casse   O : rayure/éraflure)',J);
-    const box=(k,x,yy,w,h)=>{const s=sch[k],z=Math.min(w/s.w,h/s.h),iw=s.w*z,ih=s.h*z,ix=x+(w-iw)/2,iy=yy+5+(h-ih)/2;f(1,9);d.text(t(VUES[k]),x+w/2,yy+3,{align:'center'});d.addImage(s.src,'JPEG',ix,iy,iw,ih);d.setTextColor(208,2,27);S.marks.filter(m=>m.v==k).forEach(m=>{f(1,15);d.text(m.t,ix+m.x*iw,iy+m.y*ih+1.9,{align:'center'})});d.setTextColor(0)};
-    y+=2;box('face',X,y,58,bh);box('cond',X+60,y,122,bh);y+=bh+5;box('arr',X,y,58,bh);box('chef',X+60,y,122,bh);y+=bh+5}
-  if(S.desc||S.obs){if(V.armement.length)band('DESCRIPTION DU PROBLEME ET OBSERVATIONS',J);para('Description du problème',S.desc);para('Observations',S.obs);y+=2}
-  const sh=V.roles?25:32;need(sh+10);band(V.roles?'NOM ET SIGNATURE':'INTERVENANTS (NOMS ET SIGNATURES)',J);
-  roles().forEach(([k,l],i)=>{const x=X+i*W/3,w=W/3;d.setDrawColor(0);d.rect(x,y,w,sh);f(1,9);d.text(t(l),x+w/2,y+4,{align:'center'});f(0);d.text(d.splitTextToSize(t(nomDe(k)),w-4).slice(0,2),x+w/2,y+9,{align:'center'});if(S.sig[k]){const p=d.getImageProperties(S.sig[k]),z=Math.min((w-4)/p.width,(sh-15)/p.height);d.addImage(S.sig[k],'PNG',x+2,y+14,p.width*z,p.height*z)}});
-  if(S.car.length+S.photos.length){d.addPage();y=10;
-    [['PHOTOS DE LA CARROSSERIE',S.car],['PHOTOS DU PROBLEME TECHNIQUE',S.photos]].forEach(([titre,l])=>{for(let i=0;i<l.length;i+=2){
-      const im=l.slice(i,i+2).map(ph=>{const q=d.getImageProperties(ph),z=Math.min(88/q.width,110/q.height);return[ph,q.width*z,q.height*z]}),h=Math.max(...im.map(x=>x[2]));
-      need(h+(i?4:16));if(!i){band(titre,J);y+=4}im.forEach(([ph,w,hh],n)=>d.addImage(ph,'JPEG',X+n*94,y,w,hh));y+=h+4}})}
+  const X=14,W=182,BAS=283,ROUGE=[178,30,36],VERT=[34,120,70],ORANGE=[176,98,0],GRIS=[105,105,110],NOIR=[28,28,32],TRAIT=[222,222,226];let y=0;
+  const f=(b,s=9.5,c=NOIR)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(s);d.setTextColor(...c)};
+  const fill=c=>d.setFillColor(...c),trait=yy=>{d.setDrawColor(...TRAIT);d.setLineWidth(.2);d.line(X,yy,X+W,yy)};
+  const page=()=>{d.addPage();fill(ROUGE);d.rect(0,0,210,3,'F');y=9},need=h=>{if(y+h>BAS)page()};
+  const lignes=(s,w,b,z)=>{f(b,z);return d.splitTextToSize(t(s),w)};
+  const titre=(s,h=20)=>{need(h+10);y+=4;fill(ROUGE);d.rect(X,y,1.6,5.6,'F');f(1,11.5);d.text(t(s),X+4,y+4.3);y+=7.2;trait(y);y+=1};
+  const COUL={bien:[VERT,[226,242,232]],mal:[ROUGE,[251,228,228]],vide:[ORANGE,[253,240,218]],neutre:[GRIS,[238,238,241]]};
+  const pastille=(s,k,xd,yy)=>{f(1,8,COUL[k][0]);const w=d.getTextWidth(t(s))+5;fill(COUL[k][1]);d.roundedRect(xd-w,yy,w,5,2.5,2.5,'F');d.text(t(s),xd-w/2,yy+3.5,{align:'center'});return w};
+  // Réponses OUI / NON sur deux colonnes
+  const grille=l=>{for(let i=0;i<l.length;i+=2){
+    const duo=l.slice(i,i+2).map(q=>({...q,a:lignes(q.l,q.n?58:62,0,9.5),b:q.n?lignes(q.n,58,0,7.5):[]})),h=Math.max(...duo.map(q=>q.a.length*4.2+q.b.length*3.1+3.4));need(h);
+    duo.forEach((q,n)=>{const x=X+n*94;f(0,9.5);d.text(q.a,x+1,y+4.4);if(q.b.length){f(0,7.5,GRIS);d.text(q.b,x+1,y+4.2+q.a.length*4.2)}
+      const v=S.yn[q.k];pastille(v?rep(q.k):'À COMPLÉTER',!v?'vide':q.neutre?'neutre':(v=='non')!=!!q.pb?'mal':'bien',x+88,y+1)});y+=h;trait(y)}};
+  const bloc=(l,s)=>{if(l){need(10);f(1,9,GRIS);d.text(t(l),X+1,y+4.2);y+=5}lignes(s,W-2,0,9.5).forEach(r=>{need(5);f(0,9.5);d.text(r,X+1,y+4);y+=4.5});y+=1.5};
+  const probs=ks=>grille(ks.map(k=>({k,l:PB[k][0],pb:1})));   // le détail est dans le résumé en haut
+  // En-tête
+  fill(ROUGE);d.rect(0,0,210,27,'F');f(1,9.5,[255,220,120]);d.text('FICHE INVENTAIRE',X,9);f(1,20,[255,255,255]);d.text(t(V.nom+mac(' ')),X,19.5);f(1,13);d.setTextColor(255,255,255);d.text(frDate(),X+W,18.5,{align:'right'});
+  y=31;const km=kmFait(),cases=[['Fiche remplie par',S.by.trim()||'À COMPLÉTER'],['Personnes sensibilisées',S.nb.trim()||'À COMPLÉTER'],['Distance',km==null?'À COMPLÉTER':km<0?'À VÉRIFIER':kmT(String(km))],['Carburant',S.fuel==null?'À COMPLÉTER':S.fuel+'/8']];
+  cases.forEach(([l,v],i)=>{const w=43.25,x=X+i*(w+3);fill([245,245,247]);d.roundedRect(x,y,w,15,1.5,1.5,'F');f(0,8,GRIS);d.text(t(l),x+3,y+5);let z=12;f(1,z,/^À /.test(v)?ORANGE:NOIR);while(z>7&&d.getTextWidth(t(v))>w-6)d.setFontSize(z-=.5);d.text(d.splitTextToSize(t(v),w-6)[0],x+3,y+11.5)});y+=18;
+  bloc('Action',S.action.trim()||'non renseignée');y+=1.5;
+  // Résumé
+  {const{pts,vides}=resume(),k=pts.length?'mal':vides?'vide':'bien',L=pts.flatMap(p=>lignes('- '+p,W-10,0,9.5));
+    if(vides)L.push(`${vides} réponse${vides>1?'s':''} non renseignée${vides>1?'s':''}`);
+    const h=8+L.length*4.5+(L.length?1:0);need(h);fill(COUL[k][1]);d.roundedRect(X,y,W,h,1.5,1.5,'F');fill(COUL[k][0]);d.rect(X,y,1.6,h,'F');
+    f(1,10.5,COUL[k][0]);d.text(t(pts.length?`${pts.length} point${pts.length>1?'s':''} à signaler`:vides?'Fiche incomplète':'Aucun problème signalé'),X+5,y+5.5);f(0,9.5);L.forEach((r,i)=>d.text(t(r),X+5,y+10.5+i*4.5));y+=h}
+  if(V.armement.length){titre('Armement permanent');grille(V.armement.map(a=>({k:'a:'+a,l:a,n:V.notes?.[a]})));probs(['pbArm'])}
+  if(V.divers){titre('Divers');grille(V.divers.map(a=>({k:'d:'+a,l:a})))}
+  else{titre("Matériel emprunté dans le chalet pour l'action");bloc('',(S.txt.chalet||'').trim()||'À COMPLÉTER');trait(y)}
+  probs(['pbMat']);
+  titre('Cabine de conduite',30);
+  f(0,9.5);d.text(t('Kilomètres au départ'),X+1,y+4.6);d.text(t('Kilomètres au retour'),X+95,y+4.6);f(1);d.text(t(kmT(S.kmD)),X+88,y+4.6,{align:'right'});d.text(t(kmT(S.kmR)),X+W,y+4.6,{align:'right'});y+=7;trait(y);
+  f(0,9.5);d.text('Niveau carburant',X+1,y+5.4);
+  for(let i=0;i<8;i++){fill(S.fuel!=null&&i<S.fuel?(S.fuel<=2?ROUGE:VERT):[232,232,236]);d.rect(X+50+i*9,y+2,8.2,4.6,'F')}
+  f(1,9.5,S.fuel==null?ORANGE:NOIR);d.text(t(fuelT()),X+W,y+5.4,{align:'right'});y+=8.6;trait(y);
+  grille(cabine().map(a=>({k:'c:'+a,l:a,neutre:a=='Complément en carburant'})));probs(pbs().filter(k=>k=='pbCar'||k=='pbTec'));
+  // Carrosserie : le schéma prend la place libre, en gardant observations et signatures sur la même page
+  const txts=[['Description du problème',S.desc],['Observations',S.obs]].filter(x=>x[1].trim()),hTxt=txts.length?13+txts.reduce((n,x)=>n+6.5+lignes(x[1],W-2,0,9.5).length*4.5,0):0,sh=26,sch=SCHEMAS[id];
+  if(sch){let bh=(BAS-y-hTxt-sh-13-29)/2;if(bh<15){page();bh=(BAS-y-hTxt-sh-13-29)/2}bh=Math.max(15,Math.min(46,bh));titre('État de la carrosserie',2*bh+16);
+    f(0,8.5,GRIS);d.text(t('X : choc / casse     O : rayure / éraflure'),X+W,y-3.4,{align:'right'});
+    const box=(k,x,yy,w,h)=>{const s=sch[k],z=Math.min(w/s.w,h/s.h),iw=s.w*z,ih=s.h*z,ix=x+(w-iw)/2,iy=yy+5+(h-ih)/2;f(0,8.5,GRIS);d.text(t(VUES[k]),x+w/2,yy+3,{align:'center'});d.addImage(s.src,'JPEG',ix,iy,iw,ih);S.marks.filter(m=>m.v==k).forEach(m=>{f(1,15,[208,2,27]);d.text(m.t,ix+m.x*iw,iy+m.y*ih+1.9,{align:'center'})})};
+    y+=1.5;box('face',X,y,58,bh);box('cond',X+60,y,122,bh);y+=bh+6;box('arr',X,y,58,bh);box('chef',X+60,y,122,bh);y+=bh+6}
+  if(txts.length){titre('Description et observations',8);txts.forEach(([l,s])=>bloc(l,s.trim()))}
+  titre(V.roles?'Nom et signature':'Intervenants',sh);y+=1.5;
+  roles().forEach(([k,l],i)=>{const w=58.6,x=X+i*(w+3.1);d.setDrawColor(...TRAIT);d.setLineWidth(.3);d.roundedRect(x,y,w,sh-3,1.5,1.5,'S');f(0,8,GRIS);d.text(t(l),x+3,y+4.5);f(1,9.5);d.text(d.splitTextToSize(t(nomDe(k)||'-'),w-6)[0],x+3,y+9);if(S.sig[k]){const p=d.getImageProperties(S.sig[k]),z=Math.min((w-6)/p.width,(sh-14.5)/p.height);d.addImage(S.sig[k],'PNG',x+3,y+10.5,p.width*z,p.height*z)}});y+=sh;
+  if(S.car.length+S.photos.length){page();
+    [['Photos de la carrosserie',S.car],['Photos du problème technique',S.photos]].forEach(([nomP,l])=>{for(let i=0;i<l.length;i+=2){
+      const im=l.slice(i,i+2).map(ph=>{const q=d.getImageProperties(ph),z=Math.min(88/q.width,105/q.height);return[ph,q.width*z,q.height*z]}),h=Math.max(...im.map(x=>x[2]));
+      if(!i){titre(nomP,h+4);y+=2}else need(h+4);im.forEach(([ph,w,hh],n)=>d.addImage(ph,'JPEG',X+n*94,y,w,hh));y+=h+4}})}
+  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);f(0,8,GRIS);d.text(t(sujet()),X,291);d.text(`Page ${i} / ${n}`,X+W,291,{align:'right'})}
   return d;
 }
 // Image du schéma avec les marques, comme à l'écran
